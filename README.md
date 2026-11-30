@@ -1,112 +1,232 @@
 # USB Launcher
 
-Portables Startprogramm für USB-Sticks: Du legst **auf dem Stick** fest, was beim Start
-ausgeführt werden soll (Programm, Batch, PowerShell oder ein freier Befehl) – und der Stick
-führt das auf jedem Windows-PC aus, **ohne dass etwas auf dem PC installiert wird**.
+**A portable USB launcher and drive management tool for Windows.**
 
-Das Programm selbst ist eine einzige `.exe` (keine Installation, keine Runtime nötig).
+USB Launcher allows you to configure a USB drive to execute a specific action when manually launched. You can choose an executable, batch file, PowerShell script, or custom command. All configuration is stored directly on the USB drive.
 
----
+No installation required. No additional runtime required.
 
-## Ganz ehrlich vorweg: „USB einstecken → startet automatisch"
-
-Das geht unter Windows **nicht** – jedenfalls nicht still und nicht ohne Zustimmung:
-
-* `autorun.inf` mit `open=...` wird bei USB-Sticks seit Windows 7 **ignoriert** (nur noch bei
-  CD/DVD). Das ist Absicht von Microsoft, kein Fehler.
-* AutoPlay kann eine Aktion anbieten, aber Windows zeigt dabei einen Hinweis und der Benutzer
-  muss zustimmen (einmal „immer diese Aktion" wählen).
-* Echtes, unsichtbares Auto-Start auf einem *fremden* PC geht heute nur über
-  BadUSB-/HID-Hardware (Stick meldet sich als Tastatur an) oder über Sicherheitslücken.
-  **Beides ist hier bewusst nicht enthalten** – es ist Malware-Technik.
-
-Was dieses Tool stattdessen liefert (funktioniert überall, ohne Installation):
-
-| Weg | Aufwand | Startet automatisch? |
-|---|---|---|
-| `Start.cmd` auf dem Stick doppelklicken | 1 Doppelklick | nein, aber überall |
-| `setup-autoplay.ps1` einmal pro PC ausführen | 1× pro PC | Windows fragt beim Einstecken (einmal „immer") |
-| `autorun.inf` | automatisch mitgeschrieben | nur alte Windows-Versionen |
-| BadUSB / HID | – | ja, aber nicht enthalten |
+> [!WARNING]
+> **BETA SOFTWARE — USE AT YOUR OWN RISK**
+>
+> This project is currently in an early beta stage. It contains bugs, unfinished features, and functions that may not work as expected. Some features have not been fully tested yet.
+>
+> The application is currently available in **English only**. Additional language support, including **Russian and English improvements**, is planned.
+>
+> Updates and fixes will be released whenever I have time to work on the project. Please do not expect regular updates.
 
 ---
 
-## Bauen
+## Important: About AI-Assisted Development
 
-Voraussetzung: Rust (stable). Auf diesem Rechner fehlt der MSVC-Linker, deshalb ist das
-Projekt auf die GNU-Toolchain vorbereitet:
+> [!NOTE]
+> **This project was developed with significant assistance from AI.**
+>
+> AI was used to help write, structure, debug, and implement parts of the code. To be completely honest, I also used AI because I didn't feel like spending all my time debugging and fixing every issue manually.
+>
+> This means that some parts of the code may contain unexpected behavior, bugs, inefficient implementations, or mistakes.
+>
+> Contributions, bug reports, code reviews, and suggestions for improvements are welcome!
+>
+> If you find something broken, feel free to open an issue or submit a pull request. Help with debugging and fixing problems is especially appreciated.
+
+---
+
+## Features
+
+### USB Launcher
+
+- Portable Windows executable (`.exe`).
+- No installation required.
+- No additional runtime dependencies.
+- Configuration stored directly on the USB drive.
+- Supports multiple execution types:
+  - Windows executables (`.exe`)
+  - Batch files (`.bat` / `.cmd`)
+  - PowerShell scripts (`.ps1`)
+  - Custom CMD commands
+- Configurable command-line arguments.
+- Custom working directory.
+- Optional hidden execution window.
+- Optional waiting for process completion.
+- Optional administrator privileges (UAC prompt).
+- Configurable startup delay.
+- `%USB%` placeholder for the USB drive path.
+- Built-in logging.
+- Test configuration before deploying it to a USB drive.
+
+### USB Drive Repair & Management
+
+The application also includes a USB drive repair section.
+
+Available tools include:
+
+- Scan file systems.
+- Repair file systems.
+- Remove disk and partition write protection.
+- Clear offline disk status.
+- Repair Windows boot sectors.
+- Copy folders recursively to USB drives.
+- Format USB drives.
+- Rebuild bootable USB drives.
+- View physical disks, partitions, sizes, bus types, and disk status.
+
+**Important:** Not all repair and management functions are fully tested or guaranteed to work in this beta version.
+
+---
+
+## How It Works
+
+USB Launcher stores its configuration directly on the USB drive.
+
+Example directory structure:
+
+```text
+USB DRIVE/
+│
+├── usb-launcher.exe
+├── usb-launcher.json
+├── Start.cmd
+├── setup-autoplay.ps1
+├── autorun.inf
+├── usb-launcher.log
+│
+└── payload/
+    └── tool.exe
+```
+
+The launcher reads `usb-launcher.json` and executes the configured action.
+
+This makes it possible to move the USB drive between Windows computers without having to reinstall or reconfigure the application.
+
+---
+
+## Automatic Startup — Important Windows Limitation
+
+**USB Launcher does NOT silently execute programs just by inserting a USB drive.**
+
+Modern Windows versions intentionally restrict automatic execution from USB storage devices.
+
+- `autorun.inf` execution is disabled for ordinary USB flash drives on modern Windows versions.
+- Windows AutoPlay may display an action prompt, but user interaction is required.
+- Silent execution on another computer is not supported.
+- BadUSB/HID techniques and security exploits are intentionally excluded.
+
+Available startup methods:
+
+| Method | Description |
+|---|---|
+| `Start.cmd` | Manually launch the configured action |
+| `setup-autoplay.ps1` | Optionally configure AutoPlay on a specific PC |
+| `autorun.inf` | Compatibility with older Windows versions |
+| Silent USB autorun | Not supported |
+
+The goal is to provide a portable and transparent launcher, not to bypass Windows security restrictions.
+
+---
+
+## Installation & Building
+
+### Requirements
+
+- Windows
+- Rust (stable)
+- GNU Windows toolchain
+- WinLibs POSIX UCRT
+
+### Install the required toolchain
 
 ```powershell
-# einmalig (falls noch nicht vorhanden)
 rustup toolchain install stable-x86_64-pc-windows-gnu
-winget install BrechtSanders.WinLibs.POSIX.UCRT
 
-# bauen
+winget install BrechtSanders.WinLibs.POSIX.UCRT
+```
+
+### Build the project
+
+Run:
+
+```powershell
 .\build.ps1
 ```
 
-Ergebnis: `dist\usb-launcher.exe` (eine Datei, ~9 MB, keine Runtime-Abhängigkeiten).
-
-Alternativ direkt:
+Alternatively:
 
 ```powershell
 cargo +stable-x86_64-pc-windows-gnu build --release
 ```
 
----
-
-## Benutzung (Manager-UI)
-
-1. `usb-launcher.exe` starten (vom PC oder direkt vom Stick).
-2. **1 – Ziel-USB-Stick**: Laufwerk aus der Liste wählen (USB-Sticks stehen oben, mit
-   Größe/Freiplatz und Hinweis „eingerichtet", wenn schon konfiguriert). „Aktualisieren"
-   liest die Laufwerke neu ein.
-3. **2 – Was soll gestartet werden?**
-   * Typ: `Programm (.exe)`, `Batch (.bat/.cmd)`, `PowerShell (.ps1)` oder `Eigener Befehl (cmd)`
-   * Datei wählen (oder relativ eintragen, z. B. `payload\tool.exe`)
-   * Argumente, Arbeitsordner
-   * Optionen: Fenster verstecken, auf Beenden warten, als Administrator (UAC), Verzögerung
-   * Platzhalter `%USB%` wird durch den Stick-Pfad ersetzt
-4. **3 – Auf den Stick schreiben**: Häkchen setzen und **„Auf USB installieren"** klicken.
-
-Auf den Stick geschrieben wird:
-
-```
-usb-launcher.exe        das Programm
-usb-launcher.json       deine Konfiguration
-payload\...             deine Datei (falls "kopieren" aktiv)
-Start.cmd               Doppelklick = Aktion ausführen
-setup-autoplay.ps1      optional: AutoPlay-Eintrag für diesen PC
-autorun.inf             optional: nur für alte Windows-Versionen
-usb-launcher.log        Protokoll der letzten Starts
-```
-
-„Jetzt testen" führt die aktuelle Einstellung sofort aus (auch ohne Stick).
-
----
-
-## Kommandozeile
+The compiled executable will be available at:
 
 ```text
-usb-launcher.exe                 Manager-UI
-usb-launcher.exe --repair        Manager-UI, direkt im Reparatur-Reiter
-usb-launcher.exe run             konfigurierte Aktion still ausführen
-usb-launcher.exe run --config <datei>
+target/release/usb-launcher.exe
+```
+
+The build script may additionally copy it to:
+
+```text
+dist/usb-launcher.exe
+```
+
+---
+
+## Usage
+
+1. Start `usb-launcher.exe`.
+2. Select your target USB drive.
+3. Choose what you want to execute.
+4. Configure arguments, working directory, and execution options.
+5. Optionally enable copying the target file to the USB drive.
+6. Click **Install to USB**.
+7. Safely eject the USB drive when finished.
+
+You can also use **Test Now** to test your current configuration before installing it.
+
+---
+
+## Command-Line Options
+
+```text
+usb-launcher.exe
+```
+
+Open the graphical manager.
+
+```text
+usb-launcher.exe --repair
+```
+
+Open the manager directly in the repair section.
+
+```text
+usb-launcher.exe run
+```
+
+Execute the configured action without opening the manager.
+
+```text
+usb-launcher.exe run --config <file>
+```
+
+Execute an action using a specified configuration file.
+
+```text
 usb-launcher.exe --help
 ```
 
-`run` ist der Modus, den `Start.cmd` und der AutoPlay-Eintrag verwenden. Er zeigt kein Fenster,
-schreibt aber alles in `usb-launcher.log` neben der `.exe`.
+Display help information.
 
 ---
 
-## Konfiguration (`usb-launcher.json`)
+## Configuration Example
+
+Example `usb-launcher.json`:
 
 ```json
 {
   "version": 1,
   "payload": {
-    "name": "Mein Programm",
+    "name": "My Program",
     "kind": "exe",
     "target": "payload\\tool.exe",
     "args": "--silent",
@@ -119,55 +239,148 @@ schreibt aber alles in `usb-launcher.log` neben der `.exe`.
 }
 ```
 
-* `kind`: `exe` | `bat` | `powershell` | `cmd`
-* `target`: Dateipfad **relativ zur `.exe`** (empfohlen, Laufwerksbuchstabe kann sich ändern)
-  oder bei `kind = cmd` der komplette Befehl, z. B. `ipconfig /all > %USB%\netz.txt`
-* `cwd`: leer = Ordner der Zieldatei
-* `elevated`: startet über `ShellExecute("runas")` → Windows zeigt die UAC-Abfrage
+### Configuration Options
+
+| Option | Description |
+|---|---|
+| `name` | Display name of the action |
+| `kind` | Execution type |
+| `target` | Target executable, script, or command |
+| `args` | Command-line arguments |
+| `cwd` | Working directory |
+| `hidden` | Hide the execution window |
+| `wait` | Wait until the process exits |
+| `elevated` | Request administrator privileges |
+| `delay_ms` | Startup delay in milliseconds |
+
+Supported execution types:
+
+- `exe`
+- `bat`
+- `powershell`
+- `cmd`
+
+The `%USB%` placeholder is replaced with the USB drive path.
 
 ---
 
-## Reiter „Stick-Reparatur"
+## Security & Safety
 
-Zweiter Tab im Manager: listet **physische Datenträger** (nicht nur Laufwerksbuchstaben),
-mit Name, Größe, Bus, Partitionstabelle, Schreibschutz/Offline-Status und allen Partitionen.
+USB Launcher is designed to operate transparently.
 
-| Aktion | Was passiert | Datenverlust |
-|---|---|---|
-| Dateisystem prüfen | `Repair-Volume -Scan` (chkdsk-Äquivalent) | nein |
-| Dateisystem reparieren | `Repair-Volume -SpotFix` | nein |
-| Schreibschutz entfernen | `Set-Disk/Set-Partition -IsReadOnly $false` + offline aufheben | nein |
-| Bootsektor erneuern | `bootsect /nt60 <Lw>: /force /mbr` | nein |
-| Ordner kopieren | Ordner rekursiv auf den Stick kopieren (z. B. entpackter ISO-Inhalt) | überschreibt Dateien |
-| Volume formatieren | FAT32 / exFAT / NTFS, schnell oder vollständig | **ja** |
-| Bootstick neu aufbauen | Partitionen löschen, MBR + aktive Partition anlegen, formatieren | **ja** |
+The following restrictions are intended to prevent accidental or unauthorized system changes:
 
-Sicherheitsregeln, fest eingebaut:
+- No silent execution on USB insertion.
+- No BadUSB/HID functionality.
+- No security exploit functionality.
+- No hidden persistence mechanisms.
+- Administrator privileges require a Windows UAC confirmation.
+- Destructive disk operations require explicit confirmation.
+- The system drive is protected from the built-in USB repair operations.
+- Disk management operations are intended for USB storage devices only.
 
-* Nur **USB-Datenträger** werden verändert – der Systemdatenträger (auch C:) ist gesperrt.
-* Destruktive Aktionen (Formatieren, Neuaufbau) müssen mit Eingabe von `FORMAT` bestätigt werden.
-* Alle Aktionen brauchen Adminrechte; ohne Adminrechte sind die Buttons deaktiviert und es gibt
-  einen Knopf „Als Administrator neu starten" (UAC).
-
-Typischer Ablauf „Bootstick wieder hinbekommen":
-
-1. `--repair` starten (oder Reiter „Stick-Reparatur"), Stick auswählen, „Als Administrator neu starten".
-2. Erst `Dateisystem reparieren` und `Bootsektor erneuern` probieren (zerstört nichts).
-3. Wenn der Stick gar nicht mehr will: `Bootstick neu aufbauen` (FAT32, Label `BOOT`).
-4. ISO entpacken und den Inhalt über `Ordner kopieren` auf den Stick spielen.
-
-> FAT32 kann Windows nur bis 32 GB formatieren. Größere Sticks mit exFAT/NTFS funktionieren als
-> Datenträger, für UEFI-Boot braucht es aber FAT32.
+**Warning:** Disk formatting and boot drive reconstruction can permanently destroy data. Always verify the selected drive before performing these operations.
 
 ---
 
-## Hinweise für diesen PC
+## Known Limitations & Bugs
 
-* **cmd.exe ist hier per Richtlinie gesperrt** (`HKCU\...\Policies\...\DisableCMD = 1`).
-  Batch- und CMD-Aktionen können deshalb nicht laufen; das Tool erkennt das und meldet es
-  sofort, statt zu hängen. Nutze `.exe` oder `.ps1`.
-* Ungetestete, unsignierte `.exe` von einem USB-Stick lösen evtl. SmartScreen aus
-  („Weitere Informationen" → „Trotzdem ausführen"). Das lässt sich nur mit einem
-  Codesignatur-Zertifikat vermeiden.
-* Manche Virenscanner mögen „Stick startet Programm"-Tools nicht. Der Quellcode ist offen,
-  es gibt keine Verschleierung, keine Persistenz und keine Rechteausweitung ohne UAC-Abfrage.
+This is an early beta release. Some features may be incomplete, unstable, or broken.
+
+Known limitations:
+
+- The application currently supports English only.
+- Some UI elements or messages may not be fully translated.
+- Some repair functions may fail depending on Windows version, disk configuration, or administrator permissions.
+- CMD and batch execution may be blocked by Windows policies.
+- AutoPlay behavior depends on individual Windows settings.
+- SmartScreen may warn about unsigned executables.
+- Antivirus software may flag portable launcher applications.
+- Some edge cases have not been tested.
+
+### CMD Policy Restriction
+
+On some systems, CMD execution may be disabled through Windows Group Policy.
+
+For example:
+
+```text
+HKCU\Software\Policies\Microsoft\Windows\System\DisableCMD
+```
+
+If CMD is disabled, batch and custom CMD actions may not work.
+
+PowerShell scripts and standalone executables may be used as alternatives, depending on system policies.
+
+---
+
+## Roadmap
+
+Planned improvements (subject to available development time):
+
+- [ ] Fix existing bugs and improve stability.
+- [ ] Improve the graphical interface.
+- [ ] Complete unfinished repair functions.
+- [ ] Improve error handling and logging.
+- [ ] Add Russian language support.
+- [ ] Improve English translations.
+- [ ] Add more configuration options.
+- [ ] Improve Windows compatibility.
+- [ ] More testing across different USB drives and Windows versions.
+
+**Development is currently irregular.** I will update the project whenever I have enough time.
+
+---
+
+## Bug Reports & Contributions
+
+Found a bug? Have an idea? Want to improve something?
+
+You are welcome to:
+
+- Open a GitHub Issue.
+- Report unexpected behavior.
+- Suggest new features.
+- Submit a Pull Request.
+- Help with debugging and testing.
+
+Since this project was developed with AI assistance, additional code reviews and real-world testing are particularly appreciated.
+
+Please include the following when reporting a bug:
+
+- Windows version.
+- What you were trying to do.
+- What actually happened.
+- Any relevant error messages or log entries.
+
+---
+
+## Disclaimer
+
+This software is provided **AS IS**, without any warranty.
+
+The developer is not responsible for data loss, damaged USB drives, system issues, or other damages resulting from the use or misuse of this software.
+
+Always back up important data before using disk repair, formatting, or boot drive reconstruction functions.
+
+Use this software at your own risk.
+
+---
+
+## Project Status
+
+<details>
+<summary>Current development status</summary>
+
+- **Release stage:** Beta
+- **Platform:** Windows
+- **Interface language:** English
+- **Additional planned languages:** Russian
+- **Development:** AI-assisted
+- **Installation:** Not required
+- **Stability:** Not guaranteed
+- **Updates:** When development time is available
+
+</details>
+
+**Thanks for checking out USB Launcher!**
